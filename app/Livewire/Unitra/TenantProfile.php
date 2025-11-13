@@ -4,7 +4,6 @@ namespace App\Livewire\Unitra;
 
 use Livewire\Component;
 use App\Models\Property;
-use App\Models\Room;
 use Illuminate\Support\Facades\Auth;
 
 class TenantProfile extends Component
@@ -12,16 +11,10 @@ class TenantProfile extends Component
     public $user;
     public $properties;
     public $activeSection = 'dashboard';
-    
-    // Create Asset Form Fields
-    public $property_name;
-    public $address;
-    public $description;
-    public $status = 'active';
-    public $images;
-    public $room_number;
-    public $capacity;
-    public $price;
+    public $selectedProperty = null;
+    public $isEditingProperty = false;
+    public $editingPropertyId = null;
+    public $propertyRooms = [];
 
     public function mount()
     {
@@ -29,45 +22,80 @@ class TenantProfile extends Component
         $this->properties = $this->user->properties()->with('rooms')->get();
     }
 
-    protected $rules = [
-        'property_name' => 'required|string|max:255',
-        'address' => 'required|string',
-        'description' => 'required|string',
-        'status' => 'required|string|in:active,inactive,maintenance',
-        'room_number' => 'required|string|max:10',
-        'capacity' => 'required|integer|min:1|max:50',
-        'price' => 'required|numeric|min:0|max:99999999.99',
-    ];
-
     public function showSection($section)
     {
         $this->activeSection = $section;
+        $this->selectedProperty = null;
+        $this->isEditingProperty = false;
+        $this->editingPropertyId = null;
     }
 
-    public function createAsset()
+    public function showPropertyRooms($propertyId)
     {
-        $this->validate();
+        $this->selectedProperty = Property::with('rooms')->find($propertyId);
+        $this->propertyRooms = $this->selectedProperty->rooms;
+        $this->activeSection = 'property-rooms';
+    }
 
-        // Create the Property record
-        $property = $this->user->properties()->create([
-            'property_name' => $this->property_name,
-            'address' => $this->address,
-            'description' => $this->description,
-            'status' => $this->status,
-            'images' => $this->images ? json_encode([$this->images]) : null,
-        ]);
+    public function showAddProperty()
+    {
+        $this->activeSection = 'add-property';
+        $this->isEditingProperty = false;
+        $this->editingPropertyId = null;
+    }
 
-        // Create the related Room record
-        $property->rooms()->create([
-            'room_number' => $this->room_number,
-            'capacity' => $this->capacity,
-            'price' => $this->price,
-            'property_id' => $property->id,
-        ]);
+    public function showEditProperty($propertyId)
+    {
+        $this->activeSection = 'add-property';
+        $this->isEditingProperty = true;
+        $this->editingPropertyId = $propertyId;
+    }
 
-        session()->flash('message', 'Asset created successfully!');
-        $this->reset(['property_name', 'address', 'description', 'status', 'images', 'room_number', 'capacity', 'price']);
-        $this->properties = $this->user->properties()->with('rooms')->get();
+
+public function showRenters()
+{
+    $this->activeSection = 'renters';
+    $this->selectedProperty = null;
+    $this->isEditingProperty = false;
+    $this->editingPropertyId = null;
+}
+
+protected $listeners = [
+    'property-saved' => 'handlePropertySaved',
+    'room-added' => 'handleRoomAdded',
+    'go-back' => 'goBack',
+    'go-back-to-rooms' => 'goBackToRooms',
+    'show-add-property' => 'showAddProperty',
+    'show-edit-property' => 'showEditProperty',
+    'show-renters' => 'showRenters',
+];
+
+    public function handlePropertySaved($propertyId)
+    {
+        $this->showPropertyRooms($propertyId);
+        $this->properties = $this->user->properties()->with('rooms')->get(); // Refresh properties list
+    }
+
+    public function handleRoomAdded()
+    {
+        // Refresh the property rooms if we're on that section
+        if ($this->activeSection === 'property-rooms' && $this->selectedProperty) {
+            $this->selectedProperty->refresh();
+            $this->propertyRooms = $this->selectedProperty->rooms;
+        }
+        $this->properties = $this->user->properties()->with('rooms')->get(); // Refresh properties list
+    }
+
+    public function goBack()
+    {
+        $this->showSection('my-properties');
+    }
+
+    public function goBackToRooms()
+    {
+        if ($this->selectedProperty) {
+            $this->showPropertyRooms($this->selectedProperty->id);
+        }
     }
 
     public function render()

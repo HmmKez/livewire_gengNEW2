@@ -9,12 +9,12 @@ class Renter extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['firstname', 'lastname', 'email', 'contact'];
-
-    public function tenantSettings()
-    {
-        return $this->hasOne(TenantSetting::class);
-    }
+    protected $fillable = [
+        'firstname',
+        'lastname',
+        'email',
+        'contact'
+    ];
 
     public function rooms()
     {
@@ -24,5 +24,10 @@ class Renter extends Model
     public function rentalTransactions()
     {
         return $this->hasMany(RentalTransaction::class);
+    }
+
+    public function tenantSettings()
+    {
+        return $this->hasOne(TenantSetting::class);
     }
 }
